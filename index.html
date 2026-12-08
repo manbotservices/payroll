@@ -221,7 +221,9 @@ footer{background:var(--navy-deep);border-top:4px solid var(--red)}
       <p class="hint">Real math, live: edit any rate or hours below, then run payroll. Overtime pays time-and-a-half past 40 hours, deductions are estimated, and every stub goes out before payday.</p>
       <p class="hint" id="paydayLine" style="font-weight:800;color:var(--navy)"></p>
       <button class="bigbtn" id="sendBtn">💵 Run payroll</button>
+      <button class="ghostbtn" id="saveBtn">💾 Save payroll file</button>
       <button class="ghostbtn" id="resetBtn">Reset demo</button>
+      <p class="hint">Every run saves a payroll file for your records — opens in Excel or Sheets, ready for your accountant.</p>
       <p class="hint" id="status" style="margin:14px 0 0" role="status">Ready.</p>
       <div class="counters">
         <div class="counter"><div class="n" id="cChecks">0</div><div class="l">Paychecks calculated</div></div>
@@ -669,6 +671,43 @@ footer{background:var(--navy-deep);border-top:4px solid var(--red)}
       refreshPayday();renderCrew();
     });
   });
+
+  // Weekly payroll file the business saves for its records (CSV).
+  function savePayrollFile(){
+    if(!validate())return;
+    var t=totals();
+    var payday=dayDate(paydayOffset());
+    var periodStart=fmtDay(0), periodEnd=fmtDay(paydayOffset());
+    function esc(s){return '"'+String(s).replace(/"/g,'""')+'"';}
+    function num(n){return n.toFixed(2);}
+    var lines=[];
+    lines.push(esc(bizName()+' — Payroll File'));
+    lines.push(esc('Pay period: '+periodStart+' to '+periodEnd));
+    lines.push(esc('Payday: '+fmtDay(paydayOffset())+' ('+(weeks()===2?'biweekly':'weekly')+')'));
+    lines.push('');
+    lines.push(['Employee','Role','Hourly Rate','Regular Hours','Overtime Hours','Total Hours','Regular Pay','Overtime Pay','Gross Pay','Social Security + Medicare (est.)','Federal Withholding (est.)','Net Pay'].map(esc).join(','));
+    crew.forEach(function(emp){
+      var c=calc(emp);
+      lines.push([esc(emp.name),esc(emp.role),num(emp.rate),c.regHrs,c.otHrs,c.totalHrs,num(c.regPay),num(c.otPay),num(c.gross),num(c.fica),num(c.fed),num(c.net)].join(','));
+    });
+    lines.push('');
+    lines.push([esc('TOTALS'),'','','','','','',num(t.gross),num(t.fica),num(t.fed),num(t.net)].join(','));
+    lines.push(esc('Employer tax match (est.)')+','+num(t.employerTax));
+    lines.push(esc('Total cost of payroll')+','+num(t.cost));
+    if(t.shortfall>0)lines.push(esc('WARNING: overtime underpaid by '+money(t.shortfall)+' vs time-and-a-half'));
+    lines.push(esc('Deductions are estimates. Generated locally by ManBot Payroll — your records stay yours.'));
+    var csv=lines.join('\r\n');
+    var fname='manbot-payroll-'+payday.getFullYear()+'-'+String(payday.getMonth()+1).padStart(2,'0')+'-'+String(payday.getDate()).padStart(2,'0')+'.csv';
+    var blob=new Blob([csv],{type:'text/csv'});
+    var a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);a.download=fname;
+    document.body.appendChild(a);a.click();a.remove();
+    setTimeout(function(){URL.revokeObjectURL(a.href);},4000);
+    setStatus('Payroll file saved: '+fname+' — gross '+money(t.gross)+', net '+money(t.net)+', total cost '+money(t.cost)+'.');
+    showToast('💾 Payroll file saved for your records: '+fname);
+    bubble('Payroll file saved ('+fname+') — every employee, every dollar, ready for your accountant.','sys');
+  }
+  document.getElementById('saveBtn').addEventListener('click',savePayrollFile);
 
   resetBtn.addEventListener('click',function(){
     clearTimers();running=false;summaryCount=0;
