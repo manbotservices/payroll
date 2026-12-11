@@ -176,6 +176,22 @@ footer{background:var(--navy-deep);border-top:4px solid var(--red)}
   .crewinputs .preview{font-weight:800;color:var(--navy);padding-bottom:10px}
   @media(max-width:560px){.crewinputs{grid-template-columns:1fr 1fr}.crewinputs .preview{grid-column:1/-1}}
 
+/* Payroll tier picker (2026-12-10): 4 employee bands, gold/navy, clear selected state */
+.tier-picker{padding:32px 0 0}
+.tier-picker h2{color:var(--navy);font-size:1.4rem;text-align:center;margin-bottom:6px}
+.tier-picker .hint{text-align:center;color:var(--muted);margin-bottom:16px}
+.tier-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.tier-card{background:#fff;border:2px solid var(--line);border-radius:14px;padding:18px 12px;cursor:pointer;text-align:center;font-family:inherit;box-shadow:0 6px 20px rgba(10,31,68,.07)}
+.tier-card:hover{border-color:var(--navy2)}
+.tier-card:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.tier-band{display:block;font-weight:800;color:var(--navy);font-size:1rem}
+.tier-price{display:block;margin-top:6px;font-weight:800;font-size:1.35rem;color:var(--navy)}
+.tier-card.selected{background:var(--navy);border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}
+.tier-card.selected .tier-band{color:#fff}
+.tier-card.selected .tier-price{color:var(--gold)}
+.tier-selected{text-align:center;font-weight:800;color:var(--navy);margin:14px 0 0;font-size:1.05rem}
+@media(max-width:820px){.tier-grid{grid-template-columns:repeat(2,1fr)}}
+
 /* Banner revision 2026-12-10 (correction): tall avatar + big title in the hero banner below the header, not the header */
 .hero .hero-banner{display:flex;gap:32px;align-items:stretch;text-align:left}
 .hero .hero-copy{flex:1;min-width:0;align-self:center;text-align:left}
@@ -203,11 +219,23 @@ header .nav nav{display:flex;align-items:center}
     <div class="hero-copy">
     <h1>Payroll</h1>
     <p>Hours in, paychecks out — ManBot crunches overtime, taxes, and deductions, sends every employee their pay stub, and reminds you before payday. No spreadsheet Sunday nights.</p>
-    <span class="price-tag">$39/mo · BOGO mix-and-match · in All Access $149/mo</span>
+    <span class="price-tag" id="heroPrice">$39/mo · BOGO mix-and-match · in All Access $199/mo</span>
     </div>
     <img class="banner-avatar" src="manbot-avatar.webp" alt="ManBot avatar">
   </div>
 </div>
+
+<section class="wrap tier-picker" aria-label="Payroll pricing tiers">
+  <h2>Pick your team size</h2>
+  <p class="hint">Payroll is priced by how many employees you run — pick your band and the price updates everywhere below.</p>
+  <div class="tier-grid" role="group" aria-label="Payroll tiers by employees">
+    <button type="button" class="tier-card selected" data-band="1–20 employees" data-price="39" aria-pressed="true"><span class="tier-band">1–20 employees</span><span class="tier-price">$39/mo</span></button>
+    <button type="button" class="tier-card" data-band="21–50 employees" data-price="79" aria-pressed="false"><span class="tier-band">21–50 employees</span><span class="tier-price">$79/mo</span></button>
+    <button type="button" class="tier-card" data-band="51–150 employees" data-price="99" aria-pressed="false"><span class="tier-band">51–150 employees</span><span class="tier-price">$99/mo</span></button>
+    <button type="button" class="tier-card" data-band="151+ employees" data-price="149" aria-pressed="false"><span class="tier-band">151+ employees</span><span class="tier-price">$149/mo</span></button>
+  </div>
+  <p class="tier-selected" id="tierSelected" role="status" aria-live="polite">1–20 employees — $39/mo</p>
+</section>
 
 <div class="wrap demo">
   <div>
@@ -285,8 +313,8 @@ header .nav nav{display:flex;align-items:center}
 
     <div class="panel" style="text-align:center">
       <h2>Want payday handled while you work?</h2>
-      <p class="hint">$39/mo on its own, part of the buy-2-get-1-free mix-and-match, or included in All Access at $149/mo. Pair it with the $99 Top Tier Bundle — first 100 customers lock that bundle at $79/mo for life.</p>
-      <a class="bigbtn" href="mailto:aaron@manbotservices.com?subject=Payroll%20for%20my%20business">Get Payroll</a>
+      <p class="hint"><span id="ctaPrice">$39/mo</span> on its own, part of the buy-2-get-1-free mix-and-match, or included in All Access at $199/mo. Pair it with the $99 Top Tier Bundle — first 100 customers lock that bundle at $79/mo for life.</p>
+      <a class="bigbtn" id="ctaMailto" href="mailto:aaron@manbotservices.com?subject=Payroll%20%E2%80%94%201%E2%80%9320%20employees%20%E2%80%94%20%2439%2Fmo%20for%20my%20business&amp;body=Hi%20Aaron%2C%0A%0AI%27d%20like%20Payroll%20for%201%E2%80%9320%20employees%20%E2%80%94%20%2439%2Fmo.%0A%0ABusiness%3A%20%0AEmployees%3A%20%0A%0AThanks!">Get Payroll</a>
     </div>
   </div>
 </div>
@@ -735,6 +763,38 @@ header .nav nav{display:flex;align-items:center}
     setStatus('Ready.');
     sendBtn.disabled=false;replyInput.value='';
     bizDisplay.textContent=bizName();
+  });
+
+  // Payroll tier picker: 4 employee bands. Default is the smallest tier
+  // (1–20 employees, $39/mo); the 5-employee demo fits that tier, and
+  // picking a tier only changes the displayed Payroll price / CTA — it
+  // never touches demo logic, crew, rates, or payroll math.
+  var tierCards=document.querySelectorAll('.tier-card');
+  var heroPrice=document.getElementById('heroPrice'),
+      ctaPrice=document.getElementById('ctaPrice'),
+      ctaMailto=document.getElementById('ctaMailto'),
+      tierSelected=document.getElementById('tierSelected');
+  function applyTier(card,announce){
+    var band=card.getAttribute('data-band');
+    var price=card.getAttribute('data-price');
+    var label=band+' — $'+price+'/mo';
+    tierCards.forEach(function(c){
+      var on=c===card;
+      c.classList.toggle('selected',on);
+      c.setAttribute('aria-pressed',on?'true':'false');
+    });
+    if(heroPrice)heroPrice.textContent='$'+price+'/mo · BOGO mix-and-match · in All Access $199/mo';
+    if(ctaPrice)ctaPrice.textContent='$'+price+'/mo';
+    if(tierSelected)tierSelected.textContent=label;
+    if(ctaMailto){
+      ctaMailto.href='mailto:aaron@manbotservices.com?subject='+
+        encodeURIComponent('Payroll — '+label+' for my business')+
+        '&body='+encodeURIComponent('Hi Aaron,\n\nI\'d like Payroll for '+label+'.\n\nBusiness: \nEmployees: \n\nThanks!');
+    }
+    if(announce)showToast('✅ Payroll: '+label+' selected.');
+  }
+  tierCards.forEach(function(card){
+    card.addEventListener('click',function(){applyTier(card,true);});
   });
 
   renderCrew();
